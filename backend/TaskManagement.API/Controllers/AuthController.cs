@@ -32,16 +32,26 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest req)
     {
+        if (req is null)
+        {
+            return BadRequest(new ProblemDetails { Title = "Bad Request", Detail = "Request body is required.", Status = StatusCodes.Status400BadRequest });
+        }
+
+        if (string.IsNullOrWhiteSpace(req.FullName) || string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrWhiteSpace(req.Password))
+        {
+            return BadRequest(new ProblemDetails { Title = "Bad Request", Detail = "Full name, email, and password are required.", Status = StatusCodes.Status400BadRequest });
+        }
+
         if (ExceedsBcryptMaxBytes(req.Password))
         {
             _logger.LogWarning("Registration rejected: password exceeds 72 UTF-8 bytes for {Email}", req.Email);
-            return BadRequest(new { message = "Password must not exceed 72 bytes in UTF-8 encoding." });
+            return BadRequest(new ProblemDetails { Title = "Bad Request", Detail = "Password must not exceed 72 bytes in UTF-8 encoding.", Status = StatusCodes.Status400BadRequest });
         }
 
         if (await _db.Users.AnyAsync(u => u.Email == req.Email))
         {
             _logger.LogWarning("Registration rejected: email {Email} is already registered", req.Email);
-            return Conflict(new { message = "Email already registered." });
+            return Conflict(new ProblemDetails { Title = "Conflict", Detail = "Email already registered.", Status = StatusCodes.Status409Conflict });
         }
 
         // Always assign RegularUser on public self-registration
@@ -62,7 +72,7 @@ public class AuthController : ControllerBase
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
         {
             _logger.LogWarning(ex, "Registration race condition: duplicate email {Email}", req.Email);
-            return Conflict(new { message = "Email already registered." });
+            return Conflict(new ProblemDetails { Title = "Conflict", Detail = "Email already registered.", Status = StatusCodes.Status409Conflict });
         }
 
         _logger.LogInformation("New user registered: {Email} (UserId: {UserId}, Role: {Role})", user.Email, user.Id, user.Role);
@@ -75,11 +85,16 @@ public class AuthController : ControllerBase
     [HttpPatch("users/{userId:int}/promote")]
     public async Task<IActionResult> PromoteToAdmin(int userId)
     {
+        if (userId <= 0)
+        {
+            return BadRequest(new ProblemDetails { Title = "Bad Request", Detail = "A valid user ID is required.", Status = StatusCodes.Status400BadRequest });
+        }
+
         var user = await _db.Users.FindAsync(userId);
         if (user is null)
         {
             _logger.LogWarning("Admin promotion failed: target UserId {UserId} not found", userId);
-            return NotFound(new { message = "User not found." });
+            return NotFound(new ProblemDetails { Title = "Resource Not Found", Detail = "User not found.", Status = StatusCodes.Status404NotFound });
         }
 
         user.Role = "Admin";
@@ -94,23 +109,53 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest req)
     {
+        if (req is null)
+        {
+            return BadRequest(new ProblemDetails { Title = "Bad Request", Detail = "Request body is required.", Status = StatusCodes.Status400BadRequest });
+        }
+
+        if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrWhiteSpace(req.Password))
+        {
+            return Unauthorized(new ProblemDetails { Title = "Unauthorized", Detail = "Invalid email or password.", Status = StatusCodes.Status401Unauthorized });
+        }
+
         if (ExceedsBcryptMaxBytes(req.Password))
         {
             _logger.LogWarning("Failed login attempt: password exceeds 72 UTF-8 bytes for {Email}", req.Email);
-            return Unauthorized(new { message = "Invalid email or password." });
+            return Unauthorized(new ProblemDetails { Title = "Unauthorized", Detail = "Invalid email or password.", Status = StatusCodes.Status401Unauthorized });
         }
         
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == req.Email);
         if (user is null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
         {
             _logger.LogWarning("Failed login attempt for email {Email}", req.Email);
-            return Unauthorized(new { message = "Invalid email or password." });
+            return Unauthorized(new ProblemDetails { Title = "Unauthorized", Detail = "Invalid email or password.", Status = StatusCodes.Status401Unauthorized });
         }
 
         _logger.LogInformation("User {Email} (UserId: {UserId}, Role: {Role}) logged in successfully", user.Email, user.Id, user.Role);
 
         var token = GenerateJwt(user);
         return Ok(new AuthResponse(token, user.FullName, user.Email, user.Role));
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<ActionResult<UserProfileResponse>> Me()
+    {
+        var sub = User.FindFirstValue(JwtRegisteredClaimNames.Sub)
+                  ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(sub, out var userId))
+        {
+            return Unauthorized(new ProblemDetails { Title = "Unauthorized", Detail = "Invalid user token.", Status = StatusCodes.Status401Unauthorized });
+        }
+
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null)
+        {
+            return NotFound(new ProblemDetails { Title = "Resource Not Found", Detail = "User not found.", Status = StatusCodes.Status404NotFound });
+        }
+
+        return Ok(new UserProfileResponse(user.Id, user.FullName, user.Email, user.Role, user.CreatedAt));
     }
 
     [Authorize(Roles = "Admin")]

@@ -1,9 +1,50 @@
-# cohort-10-dotnet-22306-muhammad
-Cohort 10 — .NET Fullstack (.NET+ReactJS) assignment for Muhammad Ali Ansari
+# Task Management Tool
 
-## Initial Admin Provisioning
-Public self-registration (`POST /api/auth/register`) always assigns the `RegularUser` role. On a fresh deployment, supply initial administrator credentials via environment variables or .NET User Secrets before starting the API:
-- `SeedAdmin__Email` (e.g., `admin@taskmanagement.local`)
-- `SeedAdmin__Password`
+Full-stack task management app (cohort-10-dotnet-22306-muhammad).
 
-On startup, if no user with the `Admin` role exists, the API creates the initial Admin account. Existing Admins can subsequently promote other users via `PATCH /api/auth/users/{userId}/promote`.
+## Stack
+- Backend: ASP.NET Core Web API (`net11.0`), EF Core + SQL Server LocalDB, JWT auth, Serilog
+- Frontend: React + TypeScript + Vite
+- Tests: xUnit + FluentAssertions + EF Core InMemory
+
+## Backend
+```powershell
+cd backend
+dotnet restore TaskManagement.slnx
+dotnet run --project TaskManagement.API
+```
+- API: `http://localhost:5176`
+- OpenAPI (dev): `http://localhost:5176/openapi/v1.json`
+
+Config notes:
+- `Jwt:Key` is not stored in tracked appsettings; set via user-secrets/env (`Jwt__Key`).
+- Optional first-admin bootstrap: set `SeedAdmin:Email` and `SeedAdmin:Password` (password <= 72 UTF-8 bytes).
+
+## Frontend
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+- App: `http://localhost:5173`
+- API base URL is configured in `frontend/src/api/authApi.ts` (`http://localhost:5176/api`)
+
+## Tests
+```powershell
+dotnet test backend/TaskManagement.slnx
+```
+
+## Key API endpoints
+- `POST /api/auth/register` (self-register as RegularUser)
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+- `PATCH /api/auth/users/{userId}/promote` (Admin)
+- `GET /api/dashboard/stats` (role-scoped counts)
+- `GET/POST /api/tasks`, `GET/PUT/DELETE /api/tasks/{id}`, `PATCH /api/tasks/{id}/status`, `GET /api/tasks/assignees`
+
+## SonarQube
+`sonar-project.properties` is included at repo root. Example:
+```powershell
+dotnet test backend/TaskManagement.slnx --collect:"XPlat Code Coverage"
+sonar-scanner
+```
