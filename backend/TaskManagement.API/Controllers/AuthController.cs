@@ -155,7 +155,12 @@ public class AuthController : ControllerBase
             return NotFound(new ProblemDetails { Title = "Resource Not Found", Detail = "User not found.", Status = StatusCodes.Status404NotFound });
         }
 
-        return Ok(new UserProfileResponse(user.Id, user.FullName, user.Email, user.Role, user.CreatedAt));
+return Ok(new UserProfileResponse(
+            user.Id,
+            user.FullName,
+            user.Email,
+            user.Role,
+            new DateTimeOffset(DateTime.SpecifyKind(user.CreatedAt, DateTimeKind.Utc))));
     }
 
     [Authorize(Roles = "Admin")]

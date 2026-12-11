@@ -8,6 +8,7 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -31,10 +32,15 @@ export default function ProfilePage() {
     return () => { active = false; };
   }, [navigate]);
 
-  const logout = async () => {
-    try { await clearSession(); } finally { navigate("/login", { replace: true }); }
-  };
-
+const logout = async () => {
+  setLogoutError(null);
+  try {
+    await clearSession();
+    navigate("/login", { replace: true });
+  } catch {
+    setLogoutError("Logout failed: unable to clear local session. Please try again.");
+  }
+};
   if (loading) return <p>Loading profile...</p>;
   if (error) return <p role="alert" style={{ color: "#b91c1c" }}>{error}</p>;
   if (!profile) return <p>No profile data.</p>;
@@ -42,6 +48,11 @@ export default function ProfilePage() {
   return (
     <div style={{ maxWidth: 640 }}>
       <h1 style={{ marginTop: 0 }}>Profile</h1>
+      {logoutError && (
+  <p role="alert" style={{ color: "#b91c1c", background: "#fef2f2", border: "1px solid #fecaca", padding: "8px 12px", borderRadius: 6, marginBottom: 16 }}>
+    {logoutError}
+  </p>
+)}
       <div style={{ border: "1px solid #e5e7eb", borderRadius: 8, padding: 16, background: "#fff", display: "grid", gap: 10 }}>
         <div><strong>Name:</strong> {profile.fullName}</div>
         <div><strong>Email:</strong> {profile.email}</div>

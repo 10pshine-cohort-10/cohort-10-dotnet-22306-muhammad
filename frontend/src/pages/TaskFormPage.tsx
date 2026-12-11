@@ -18,48 +18,56 @@ export default function TaskFormPage() {
   const [status, setStatus] = useState<TaskItemStatus>(1);
   const [category, setCategory] = useState("General");
   const [dueDate, setDueDate] = useState("");
+  const [initialDueDate, setInitialDueDate] = useState("");
   const [assignedToUserId, setAssignedToUserId] = useState<number | "">("");
   const [assignees, setAssignees] = useState<AssigneeOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [editReady, setEditReady] = useState(!isEdit);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
+useEffect(() => {
+  let active = true;
+  (async () => {
+    try {
         const [assigneesRes, taskRes] = await Promise.all([
-          getAssignees(),
-          isEdit && editingId !== null ? getTaskById(editingId) : Promise.resolve(null),
-        ]);
-        if (!active) return;
-        setAssignees(assigneesRes.data);
-        if (taskRes) {
-          const t = taskRes.data;
-          setTitle(t.title);
-          setDescription(t.description ?? "");
-          setPriority(t.priority);
-          setStatus(t.status);
-          setCategory(t.category);
-          setDueDate(t.dueDate ? t.dueDate.slice(0, 10) : "");
-          setAssignedToUserId(t.assignedToUserId ?? "");
-        }
-      } catch (err) {
-        if (!active) return;
-        const session = await getValidUserSession();
-        if (await handleUnauthorized(err, session?.token)) { navigate("/login", { replace: true }); return; }
-        setError(getApiErrorMessage(err));
-      } finally {
-        if (active) setLoading(false);
+        getAssignees(),
+        isEdit && editingId !== null ? getTaskById(editingId) : Promise.resolve(null),
+      ]);
+      if (!active) return;
+      setAssignees(assigneesRes.data);
+      if (taskRes) {
+        const t = taskRes.data;
+        setTitle(t.title);
+        setDescription(t.description ?? "");
+        setPriority(t.priority);
+        setStatus(t.status);
+        setCategory(t.category);
+        const loadedDueDate = t.dueDate ? t.dueDate.slice(0, 10) : "";
+        setDueDate(loadedDueDate);
+        setInitialDueDate(loadedDueDate);
+        setAssignedToUserId(t.assignedToUserId ?? "");
+        setEditReady(true);
       }
-    })();
-    return () => { active = false; };
-  }, [editingId, isEdit, navigate]);
+    } catch (err) {
+      if (!active) return;
+      const session = await getValidUserSession();
+      if (await handleUnauthorized(err, session?.token)) { navigate("/login", { replace: true }); return; }
+      setError(getApiErrorMessage(err));
+    } finally {
+      if (active) setLoading(false);
+    }
+  })();
+  return () => { active = false; };
+}, [editingId, isEdit, loadAttempt, navigate]);
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isEdit && !editReady) return;
     setError(null);
-    if (dueDate && dueDate < today) {
+    const isDueDateChanged = !isEdit || dueDate !== initialDueDate;
+    if (dueDate && isDueDateChanged && dueDate < today) {
       setError("Due date cannot be in the past.");
       return;
     }
@@ -91,6 +99,29 @@ export default function TaskFormPage() {
   };
 
   if (loading) return <p>Loading form...</p>;
+  if (isEdit && !editReady) {
+  return (
+    <div style={{ maxWidth: 760 }}>
+      <h1 style={{ marginTop: 0 }}>Edit Task #{editingId}</h1>
+      {error && <p role="alert" style={{ color: "#b91c1c" }}>{error}</p>}
+      <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true);
+             setError(null);
+            setEditReady(false);
+            setLoadAttempt((n) => n + 1);
+          }}
+          style={{ padding: "10px 14px", background: "#111827", color: "#fff", border: "none", borderRadius: 6, cursor: "pointer" }}
+        >
+          Retry
+        </button>
+        <Link to="/tasks" style={{ padding: "10px 14px" }}>Back to Tasks</Link>
+      </div>
+    </div>
+  );
+}
 
   return (
     <div style={{ maxWidth: 760 }}>

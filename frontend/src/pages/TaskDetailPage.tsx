@@ -16,22 +16,21 @@ export default function TaskDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+useEffect(() => {
     let active = true;
     const run = async () => {
-      if (!Number.isFinite(taskId)) { setError("Invalid task id."); setLoading(false); return; }
-      const session = await getValidUserSession();
-      if (!active) return;
-      if (!session) { navigate("/login", { replace: true }); return; }
       try {
+        if (!Number.isFinite(taskId)) { setError("Invalid task id."); return; }
+        const session = await getValidUserSession();
+        if (!active) return;
+        if (!session) { navigate("/login", { replace: true }); return; }
         const res = await getTaskById(taskId);
         if (!active) return;
         setTask(res.data);
         setError(null);
       } catch (err) {
         if (!active) return;
-        const current = await getValidUserSession();
-        if (await handleUnauthorized(err, current?.token)) { navigate("/login", { replace: true }); return; }
+        if (await handleUnauthorized(err)) { navigate("/login", { replace: true }); return; }
         setError(getApiErrorMessage(err));
       } finally {
         if (active) setLoading(false);

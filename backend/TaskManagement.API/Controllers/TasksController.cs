@@ -227,12 +227,11 @@ public class TasksController : ControllerBase
         {
             return Forbid();
         }
-
-        if (req.DueDate.HasValue && req.DueDate.Value.Date < DateTime.UtcNow.Date)
+        var isDueDateChanged = req.DueDate?.Date != task.DueDate?.Date;
+        if (isDueDateChanged && req.DueDate.HasValue && req.DueDate.Value.Date < DateTime.UtcNow.Date)
         {
             return BadRequest(new ProblemDetails { Title = "Bad Request", Detail = "Due date cannot be in the past.", Status = StatusCodes.Status400BadRequest });
         }
-
         if (req.AssignedToUserId.HasValue && !await _db.Users.AnyAsync(u => u.Id == req.AssignedToUserId.Value))
         {
             return BadRequest(new ProblemDetails { Title = "Bad Request", Detail = $"Assigned user with ID {req.AssignedToUserId.Value} does not exist.", Status = StatusCodes.Status400BadRequest });

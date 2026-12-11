@@ -206,4 +206,67 @@ public class TasksControllerTests
         var notFound = result.Result.Should().BeOfType<NotFoundObjectResult>().Subject;
         notFound.Value.Should().BeOfType<ProblemDetails>();
     }
+    [Fact]
+    public async Task UpdateTask_PreservesExistingOverdueDate_ReturnsOk()
+    {
+        using var db = TestDb.Create();
+        var (_, user, _) = await SeedUsersAsync(db);
+
+        var yesterday = DateTime.UtcNow.Date.AddDays(-1);
+        var task = new TaskItem
+        {
+            Title = "Original Overdue Task",
+            Category = "Work",
+            Priority = TaskPriority.Medium,
+            Status = TaskItemStatus.Pending,
+            DueDate = yesterday,
+            CreatedByUserId = user.Id
+        };
+        db.Tasks.Add(task);
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db);
+        TestAuth.SetUser(controller, user.Id, user.Email, user.Role, user.FullName);
+
+        var result = await controller.UpdateTask(
+            task.Id,
+            new UpdateTaskRequest("Updated Overdue Task", "Updated while keeping past due date", TaskPriority.High, TaskItemStatus.InProgress, "Work", yesterday, null));
+
+        var ok = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var updated = ok.Value.Should().BeOfType<TaskResponse>().Subject;
+        updated.Title.Should().Be("Updated Overdue Task");
+        updated.DueDate!.Value.Date.Should().Be(yesterday);
+    }
+
+    [Fact]
+    public async Task UpdateTask_ChangedToPastDueDate_ReturnsBadRequest()
+    {
+        using var db = TestDb.Create();
+        var (_, user, _) = await SeedUsersAsync(db);
+
+        var tomorrow = DateTime.UtcNow.Date.AddDays(1);
+        var yesterday = DateTime.UtcNow.Date.AddDays(-1);
+        var task = new TaskItem
+        {
+            Title = "Future Task",
+            Category = "Work",
+            Priority = TaskPriority.Medium,
+            Status = TaskItemStatus.Pending,
+            DueDate = tomorrow,
+            CreatedByUserId = user.Id
+        };
+        db.Tasks.Add(task);
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db);
+        TestAuth.SetUser(controller, user.Id, user.Email, user.Role, user.FullName);
+
+        var result = await controller.UpdateTask(
+            task.Id,
+            new UpdateTaskRequest("Future Task", null, TaskPriority.Medium, TaskItemStatus.Pending, "Work", yesterday, null));
+
+        var bad = result.Result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        var problem = bad.Value.Should().BeOfType<ProblemDetails>().Subject;
+        problem.Detail.Should().Be("Due date cannot be in the past.");
+    }
 }

@@ -14,6 +14,7 @@ const linkStyle = ({ isActive }: { isActive: boolean }) => ({
 export default function AppLayout() {
   const navigate = useNavigate();
   const [user, setUser] = useState<UserSession | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -33,13 +34,15 @@ export default function AppLayout() {
     return () => { active = false; unsub(); };
   }, [navigate]);
 
-  const onLogout = async () => {
-    try {
-      await clearSession();
-    } finally {
-      navigate("/login", { replace: true });
-    }
-  };
+const onLogout = async () => {
+  setLogoutError(null);
+  try {
+    await clearSession();
+    navigate("/login", { replace: true });
+  } catch {
+    setLogoutError("Logout failed: unable to clear local session. Please try again.");
+  }
+};
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: 20, fontFamily: "system-ui, sans-serif" }}>
@@ -59,6 +62,11 @@ export default function AppLayout() {
           </button>
         </nav>
       </header>
+      {logoutError && (
+  <p role="alert" style={{ color: "#b91c1c", background: "#fef2f2", border: "1px solid #fecaca", padding: "8px 12px", borderRadius: 6, marginBottom: 16 }}>
+    {logoutError}
+  </p>
+)}
       <Outlet />
     </div>
   );

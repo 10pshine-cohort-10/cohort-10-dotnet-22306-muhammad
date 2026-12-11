@@ -55,10 +55,28 @@ export function getApiErrorMessage(err: unknown, fallback = "An unexpected error
   return fallback;
 }
 
+function extractBearerToken(err: unknown): string | undefined {
+  if (!axios.isAxiosError(err) || !err.config?.headers) return undefined;
+  const headers = err.config.headers as {
+    get?: (name: string) => unknown;
+    Authorization?: unknown;
+    authorization?: unknown;
+  };
+  const raw =
+    typeof headers.get === "function"
+      ? headers.get("Authorization")
+      : headers.Authorization ?? headers.authorization;
+  if (typeof raw === "string" && raw.startsWith("Bearer ")) {
+    return raw.slice(7).trim() || undefined;
+  }
+  return undefined;
+}
+
 export async function handleUnauthorized(err: unknown, expectedToken?: string): Promise<boolean> {
   if (axios.isAxiosError(err) && err.response?.status === 401) {
+    const tokenToClear = extractBearerToken(err) ?? expectedToken;
     try {
-      const result = await clearSession(expectedToken);
+      const result = await clearSession(tokenToClear);
       if (result === "different") return false;
     } catch {
       // ignore storage cleanup failure and continue sign-out flow

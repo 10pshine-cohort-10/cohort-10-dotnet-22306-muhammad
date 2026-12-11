@@ -43,8 +43,16 @@ dotnet test backend/TaskManagement.slnx
 - `GET/POST /api/tasks`, `GET/PUT/DELETE /api/tasks/{id}`, `PATCH /api/tasks/{id}/status`, `GET /api/tasks/assignees`
 
 ## SonarQube
-`sonar-project.properties` is included at repo root. Example:
+Use **SonarScanner for .NET** (`dotnet-sonarscanner`) for backend C# analysis (it ignores `sonar-project.properties`, so pass scanner properties via `/d:` flags, and run `sonar-scanner` separately for `frontend/` using `sonar-project.properties`):
+
 ```powershell
-dotnet test backend/TaskManagement.slnx --collect:"XPlat Code Coverage"
-sonar-scanner
+dotnet tool install --global dotnet-sonarscanner
+dotnet sonarscanner begin `
+  /k:"taskmanagementtool" `
+  /n:"Task Management Tool" `
+  /d:sonar.cs.opencover.reportsPaths="backend/TaskManagement.Tests/TestResults/**/coverage.opencover.xml" `
+  /d:sonar.exclusions="**/bin/**,**/obj/**,**/Migrations/**,frontend/**"
+dotnet build backend/TaskManagement.slnx --no-incremental
+dotnet test backend/TaskManagement.slnx --no-build --collect:"XPlat Code Coverage;Format=opencover" --results-directory backend/TaskManagement.Tests/TestResults
+dotnet sonarscanner end
 ```

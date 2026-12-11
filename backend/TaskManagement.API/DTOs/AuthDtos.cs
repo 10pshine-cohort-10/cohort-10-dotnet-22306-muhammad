@@ -25,5 +25,5 @@ public record UserProfileResponse(
     string FullName,
     string Email,
     string Role,
-    DateTime CreatedAt
+    DateTimeOffset CreatedAt
 );

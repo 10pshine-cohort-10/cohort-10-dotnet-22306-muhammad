@@ -19,21 +19,20 @@ export default function TaskListPage() {
   const [search, setSearch] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  useEffect(() => {
+useEffect(() => {
     let active = true;
     const run = async () => {
-      const session = await getValidUserSession();
-      if (!active) return;
-      if (!session) { navigate("/login", { replace: true }); return; }
       try {
+        const session = await getValidUserSession();
+        if (!active) return;
+        if (!session) { navigate("/login", { replace: true }); return; }
         const res = await getTasks({ status, priority, category, search });
         if (!active) return;
         setTasks(res.data);
         setError(null);
       } catch (err) {
         if (!active) return;
-        const current = await getValidUserSession();
-        if (await handleUnauthorized(err, current?.token)) { navigate("/login", { replace: true }); return; }
+        if (await handleUnauthorized(err)) { navigate("/login", { replace: true }); return; }
         setError(getApiErrorMessage(err));
       } finally {
         if (active) setLoading(false);
@@ -105,7 +104,19 @@ export default function TaskListPage() {
           Search
           <input value={search} onChange={(e) => { setLoading(true); setSearch(e.target.value); }} placeholder="Title/description" />
         </label>
-        <button type="button" onClick={() => { setLoading(true); setStatus(""); setPriority(""); setCategory(""); setSearch(""); }} style={{ alignSelf: "end", padding: "6px 10px" }}>Reset</button>
+        <button
+  type="button"
+  onClick={() => {
+    setStatus("");
+    setPriority("");
+    setCategory("");
+    setSearch("");
+    refresh();
+  }}
+  style={{ alignSelf: "end", padding: "6px 10px" }}
+>
+  Reset
+</button>
       </div>
 
       {error && <p role="alert" style={{ color: "#b91c1c" }}>{error}</p>}
