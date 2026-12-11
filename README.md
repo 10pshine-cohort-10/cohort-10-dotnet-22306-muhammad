@@ -43,16 +43,27 @@ dotnet test backend/TaskManagement.slnx
 - `GET/POST /api/tasks`, `GET/PUT/DELETE /api/tasks/{id}`, `PATCH /api/tasks/{id}/status`, `GET /api/tasks/assignees`
 
 ## SonarQube
-Use **SonarScanner for .NET** (`dotnet-sonarscanner`) for backend C# analysis (it ignores `sonar-project.properties`, so pass scanner properties via `/d:` flags, and run `sonar-scanner` separately for `frontend/` using `sonar-project.properties`):
+Use distinct project keys (`taskmanagementtool-backend` for the .NET API/tests and `taskmanagementtool-frontend` for React) so separate scans do not overwrite each other, and pass `/d:sonar.host.url` and `/d:sonar.token` on both `begin` and `end`:
 
 ```powershell
 dotnet tool install --global dotnet-sonarscanner
+
+# 1. Backend (.NET) analysis
 dotnet sonarscanner begin `
-  /k:"taskmanagementtool" `
-  /n:"Task Management Tool" `
+  /k:"taskmanagementtool-backend" `
+  /n:"Task Management Tool (Backend)" `
+  /d:sonar.host.url="http://localhost:9000" `
+  /d:sonar.token="<YOUR_SONARQUBE_TOKEN>" `
   /d:sonar.cs.opencover.reportsPaths="backend/TaskManagement.Tests/TestResults/**/coverage.opencover.xml" `
   /d:sonar.exclusions="**/bin/**,**/obj/**,**/Migrations/**,frontend/**"
 dotnet build backend/TaskManagement.slnx --no-incremental
 dotnet test backend/TaskManagement.slnx --no-build --collect:"XPlat Code Coverage;Format=opencover" --results-directory backend/TaskManagement.Tests/TestResults
-dotnet sonarscanner end
+dotnet sonarscanner end /d:sonar.token="<YOUR_SONARQUBE_TOKEN>"
+
+# 2. Frontend (React/TypeScript) analysis
+sonar-scanner `
+  -Dsonar.projectKey=taskmanagementtool-frontend `
+  -Dsonar.projectName="Task Management Tool (Frontend)" `
+  -Dsonar.host.url=http://localhost:9000 `
+  -Dsonar.token=<YOUR_SONARQUBE_TOKEN>
 ```
