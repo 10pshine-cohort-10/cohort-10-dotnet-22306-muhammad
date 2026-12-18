@@ -19,3 +19,11 @@ public record AuthResponse(
     string Email,
     string Role
 );
+
+public record UserProfileResponse(
+    int Id,
+    string FullName,
+    string Email,
+    string Role,
+    DateTimeOffset CreatedAt
+);
